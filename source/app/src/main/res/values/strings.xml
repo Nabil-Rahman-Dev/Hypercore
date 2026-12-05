@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">HyperCore</string>
+    <string name="widget_description">Live RAM, battery, temperature and storage</string>
+</resources>
