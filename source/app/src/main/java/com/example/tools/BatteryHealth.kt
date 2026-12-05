@@ -32,13 +32,13 @@ object BatteryHealth {
 
     var cycles: Int? = null
     if (Build.VERSION.SDK_INT >= 34) {
-      val c = intent?.getIntExtra(BatteryManager.EXTRA_CYCLE_COUNT, -1) ?: -1
+      val c = intent?.getIntExtra("android.os.extra.CYCLE_COUNT", -1) ?: -1
       if (c >= 0) cycles = c
     }
 
     var soh: Int? = null
     if (Build.VERSION.SDK_INT >= 34) {
-      val v = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_STATE_OF_HEALTH)
+      val v = try { bm.getIntProperty(10) } catch (_: Exception) { -1 } // 10 = BATTERY_PROPERTY_STATE_OF_HEALTH
       if (v in 1..100) soh = v
     }
 
