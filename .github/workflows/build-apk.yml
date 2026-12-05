@@ -25,6 +25,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Find Gradle project folder
+        id: proj
+        run: |
+          f=$(find . -maxdepth 4 -name settings.gradle.kts -not -path "*/build/*" | head -n 1)
+          if [ -z "$f" ]; then
+            echo "::error::settings.gradle.kts was not found in this repository. Upload the whole project folder (app/, gradle/, build.gradle.kts, settings.gradle.kts ...)."
+            echo "Files in repo:"
+            find . -maxdepth 3 -not -path "./.git/*" | head -n 80
+            exit 1
+          fi
+          dir=$(dirname "$f")
+          echo "Gradle project found in: $dir"
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+
       - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
@@ -44,31 +58,33 @@ jobs:
 
       - name: Decode release keystore (if provided)
         if: ${{ env.KEYSTORE_BASE64 != '' }}
-        run: echo "$KEYSTORE_BASE64" | base64 -d > "$GITHUB_WORKSPACE/my-upload-key.jks"
+        run: echo "$KEYSTORE_BASE64" | base64 -d > "${{ steps.proj.outputs.dir }}/my-upload-key.jks"
 
       - name: Unit tests
         continue-on-error: true
+        working-directory: ${{ steps.proj.outputs.dir }}
         run: gradle testDebugUnitTest --stacktrace
 
       - name: Build debug + release APK
+        working-directory: ${{ steps.proj.outputs.dir }}
         run: gradle assembleDebug assembleRelease --stacktrace
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: HyperCore-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: ${{ steps.proj.outputs.dir }}/app/build/outputs/apk/debug/*.apk
 
       - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
           name: HyperCore-release-apk
-          path: app/build/outputs/apk/release/*.apk
+          path: ${{ steps.proj.outputs.dir }}/app/build/outputs/apk/release/*.apk
 
       - name: Publish GitHub Release (on tag)
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            app/build/outputs/apk/release/*.apk
-            app/build/outputs/apk/debug/*.apk
+            ${{ steps.proj.outputs.dir }}/app/build/outputs/apk/release/*.apk
+            ${{ steps.proj.outputs.dir }}/app/build/outputs/apk/debug/*.apk
